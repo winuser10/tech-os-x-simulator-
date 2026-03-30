@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tech OS X - Ultimate Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Fira+Code&display=swap');
+
+        :root {
+            --bg-1: #111827;
+            --bg-2: #1f2937;
+            --header-1: #e5e7eb;
+            --header-2: #d1d5db;
+        }
+
+        body, html {
+            margin: 0; padding: 0; overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            height: 100vh; user-select: none;
+            background-color: var(--bg-1);
+        }
+
+        #desktop {
+            position: fixed; inset: 0; 
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            padding: 0;
+            transition: background 0.5s ease;
+        }
+
+        /* WINDOW STYLES */
+        @keyframes winOpen {
+            from { transform: scale(0.95) translateY(10px); opacity: 0; }
+            to { transform: scale(1) translateY(0); opacity: 1; }
+        }
+
+        .window {
+            position: absolute; background: white; border-radius: 8px; 
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            display: flex; flex-direction: column; border: 1px solid rgba(0,0,0,0.2);
+            min-width: 350px; min-height: 250px; overflow: visible;
+            animation: winOpen 0.2s ease-out;
+            transition: opacity 0.2s ease, transform 0.1s ease-out;
+        }
+
+        .window.dragging { transition: none !important; opacity: 0.9; cursor: grabbing; }
+        .window.maximized { border-radius: 0; border: none; }
+
+        .window-header {
+            background: linear-gradient(to bottom, #f9fafb, #e5e7eb);
+            border-bottom: 1px solid rgba(0,0,0,0.1);
+            flex-shrink: 0; height: 36px;
+            border-radius: 8px 8px 0 0;
+        }
+
+        .window-content { flex-grow: 1; overflow: auto; position: relative; background: white; border-radius: 0 0 8px 8px; }
+
+        /* START MENU */
+        #start-menu {
+            position: absolute; width: 440px; height: 520px;
+            background: #fdfdfd; border-radius: 6px 6px 0 0; 
+            box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+            display: none; z-index: 9500; border: 1px solid #999;
+            bottom: 48px; left: 0; overflow: hidden;
+        }
+
+        .start-sidebar {
+            width: 48px; background: #e5e5e5; display: flex; flex-direction: column;
+            align-items: center; padding-top: 12px; border-right: 1px solid #ccc;
+        }
+        .start-main { flex: 1; display: flex; flex-direction: column; background: white; }
+        .start-apps { flex: 1; padding: 8px; border-right: 1px solid #e0e0e0; min-width: 200px; }
+        .start-links { width: 180px; background: white; padding: 8px 0; }
+        .start-footer { height: 48px; background: #e5e5e5; border-top: 1px solid #ccc; display: flex; align-items: center; padding: 0 12px; }
+
+        .link-item { 
+            padding: 6px 16px; font-size: 12.5px; color: #333; cursor: pointer;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .link-item:hover { background: #3b82f6; color: white; }
+        .link-item .arrow { font-size: 8px; opacity: 0.6; }
+
+        .app-item { padding: 8px 12px; border-radius: 3px; cursor: pointer; display: flex; align-items: center; gap: 10px; font-size: 13px; }
+        .app-item:hover { background: #f0f0f0; }
+
+        /* TASKBAR */
+        .taskbar {
+            position: fixed; height: 48px; background: rgba(243, 244, 246, 0.95);
+            backdrop-filter: blur(12px); display: flex; align-items: center;
+            padding: 0 10px; z-index: 9000; width: 100%; bottom: 0; left: 0; 
+            border-top: 1px solid rgba(0,0,0,0.2);
+        }
+        
+        #start-btn {
+            background: #2563eb; color: white; padding: 0 16px; height: 32px; 
+            display: flex; align-items: center; rounded: 4px; font-weight: 800; 
+            font-size: 11px; cursor: pointer; transition: background 0.2s;
+        }
+        #start-btn:hover { background: #1d4ed8; }
+
+        /* CONTROL PANEL GRID */
+        .cp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 15px; padding: 20px; }
+        .cp-card { 
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 20px; border-radius: 12px; border: 1px solid transparent; 
+            transition: all 0.2s; cursor: pointer; background: #fff;
+        }
+        .cp-card:hover { background: #f8fafc; border-color: #cbd5e1; transform: translateY(-2px); box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1); }
+        .cp-card svg { width: 32px; height: 32px; margin-bottom: 10px; color: #475569; }
+        .cp-card span { font-size: 12px; font-weight: 600; color: #334155; }
+
+        /* DESKTOP ICONS */
+        .desktop-icon {
+            width: 90px; padding: 10px; display: flex; flex-direction: column;
+            align-items: center; color: white; text-align: center; font-size: 11px;
+            cursor: pointer; border-radius: 8px; position: absolute;
+            text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+        }
+        .desktop-icon:hover { background: rgba(255,255,255,0.15); }
+        .desktop-icon svg { width: 48px; height: 48px; margin-bottom: 4px; }
+
+        .win-btn { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 4px; margin: 0 2px; font-size: 12px; }
+        .win-btn:hover { background: rgba(0,0,0,0.05); }
+        .win-btn.close:hover { background: #ef4444; color: white; }
+
+        /* TERMINAL STYLE */
+        .terminal-body { background: #000; color: #00ff00; font-family: 'Fira Code', monospace; padding: 10px; height: 100%; overflow-y: auto; font-size: 14px; }
+        .terminal-input { background: transparent; border: none; outline: none; color: #00ff00; width: 100%; }
+    </style>
+</head>
+<body onclick="hideMenus()">
+
+    <div id="desktop">
+        <div class="desktop-icon" style="top: 20px; left: 20px;" onclick="openApp('welcome')">
+            <svg viewBox="0 0 24 24" fill="#10b981"><path d="M12 2L1 12h3v9h6v-6h4v6h6v-9h3L12 2z"/></svg>
+            <span>Welcome</span>
+        </div>
+        <div class="desktop-icon" style="top: 130px; left: 20px;" onclick="openApp('control-panel')">
+            <svg viewBox="0 0 24 24" fill="#3b82f6"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+            <span>Control Panel</span>
+        </div>
+        <div class="desktop-icon" style="top: 240px; left: 20px;" onclick="openApp('terminal')">
+            <svg viewBox="0 0 24 24" fill="#333"><path d="M20,19V7H4V19H20M20,5A2,2 0 0,1 22,7V19A2,2 0 0,1 20,21H4A2,2 0 0,1 2,19V7A2,2 0 0,1 4,5H20M13,17V15H18V17H13M9.58,13L5.57,9H8.4L11.7,12.3C12.09,12.69 12.09,13.33 11.7,13.72L8.42,17H5.59L9.58,13Z"/></svg>
+            <span>Terminal</span>
+        </div>
+        
+        <div id="window-root"></div>
+    </div>
+
+    <!-- START MENU -->
+    <div id="start-menu" class="flex">
+        <div class="start-sidebar">
+            <div class="sidebar-btn p-2 hover:bg-gray-300 rounded cursor-pointer mb-2">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            </div>
+            <div class="mt-auto pb-4">
+                <div class="sidebar-btn p-2 hover:bg-gray-300 rounded cursor-pointer" onclick="location.reload()">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.36 6.64a9 9 0 1 1-12.73 0M12 2v10"/></svg>
+                </div>
+            </div>
+        </div>
+
+        <div class="start-main">
+            <div class="flex flex-1">
+                <div class="start-apps border-r">
+                    <div class="text-[10px] text-gray-400 px-3 uppercase font-bold mb-2">Recent</div>
+                    <div class="app-item" onclick="openApp('dream-browser')">
+                        <div class="w-7 h-7 bg-indigo-500 rounded flex items-center justify-center text-white text-[10px]">DB</div>
+                        <span>Dream Browser</span>
+                    </div>
+                    <div class="app-item" onclick="openApp('control-panel')">
+                        <div class="w-7 h-7 bg-blue-500 rounded flex items-center justify-center text-white text-[10px]">CP</div>
+                        <span>Control Panel</span>
+                    </div>
+                    <div class="app-item" onclick="openApp('terminal')">
+                        <div class="w-7 h-7 bg-gray-800 rounded flex items-center justify-center text-white text-[10px]">T</div>
+                        <span>Terminal</span>
+                    </div>
+                </div>
+                <div class="start-links">
+                    <div class="link-item" onclick="openApp('control-panel')">Documents</div>
+                    <div class="link-item" onclick="openApp('control-panel')">Pictures</div>
+                    <div class="link-item" onclick="openApp('control-panel')">Settings</div>
+                    <div class="link-item" onclick="openApp('control-panel')">Control Panel</div>
+                    <div class="border-t my-2 mx-4"></div>
+                    <div class="link-item" onclick="openApp('welcome')">About OS</div>
+                    <div class="link-item font-bold">All Programs <span class="arrow">▶</span></div>
+                </div>
+            </div>
+            <div class="start-footer">
+                <div class="w-8 h-8 rounded-full bg-blue-100 mr-3 flex items-center justify-center text-blue-600 font-bold">A</div>
+                <span class="text-xs font-bold text-gray-700">Administrator</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- TASKBAR -->
+    <div id="taskbar" class="taskbar">
+        <div id="start-btn" onclick="toggleStart(event)">START</div>
+        <div id="task-items" class="flex-grow flex items-center gap-2 px-4"></div>
+        <div id="taskbar-time" class="text-[11px] font-bold px-4 border-l">00:00</div>
+    </div>
+
+    <script>
+        let zIdx = 100;
+        let winCount = 0;
+        let openApps = []; 
+
+        function updateTime() {
+            const now = new Date();
+            document.getElementById('taskbar-time').innerText = now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+        }
+        setInterval(updateTime, 1000);
+        updateTime();
+
+        function toggleStart(e) { 
+            e.stopPropagation(); 
+            const sm = document.getElementById('start-menu'); 
+            sm.style.display = sm.style.display === 'flex' ? 'none' : 'flex'; 
+        }
+
+        function hideMenus() { document.getElementById('start-menu').style.display = 'none'; }
+
+        function openApp(type) {
+            winCount++;
+            const id = `win-${winCount}`;
+            const win = document.createElement('div');
+            win.id = id; win.className = 'window';
+            win.style.zIndex = ++zIdx;
+            
+            const left = 150 + (winCount % 8) * 30;
+            const top = 80 + (winCount % 8) * 30;
+            win.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+            win.style.width = '700px'; win.style.height = '480px';
+            
+            const title = type.replace('-', ' ').toUpperCase();
+
+            win.innerHTML = `
+                <div class="window-header flex justify-between items-center p-2 cursor-move" onmousedown="dragStart(event, '${id}')">
+                    <span class="text-[10px] font-bold ml-2 text-gray-500 pointer-events-none">${title}</span>
+                    <div class="flex">
+                        <div class="win-btn close" onclick="closeWin('${id}')">✕</div>
+                    </div>
+                </div>
+                <div class="window-content" id="content-${id}">${getAppHTML(type, id)}</div>
+            `;
+            
+            document.getElementById('window-root').appendChild(win);
+            openApps.push({ id, title, type });
+            updateTaskbar();
+            hideMenus();
+
+            if(type === 'terminal') {
+                const input = document.querySelector(`#${id} .terminal-input`);
+                input.focus();
+                input.addEventListener('keydown', (e) => {
+                    if(e.key === 'Enter') {
+                        handleTerminalCommand(id, input.value);
+                        input.value = '';
+                    }
+                });
+            }
+        }
+
+        function dragStart(e, id) {
+            const win = document.getElementById(id);
+            win.style.zIndex = ++zIdx;
+            win.classList.add('dragging');
+            updateTaskbar();
+
+            let startX = e.clientX, startY = e.clientY;
+            
+            // Extract current transform values accurately
+            const transform = win.style.transform;
+            const match = transform.match(/translate3d\((.*)px, (.*)px, 0px\)/) || transform.match(/translate3d\((.*)px, (.*)px, 0\)/);
+            
+            let currentX = match ? parseFloat(match[1]) : 0;
+            let currentY = match ? parseFloat(match[2]) : 0;
+
+            function move(me) {
+                const dx = me.clientX - startX;
+                const dy = me.clientY - startY;
+                win.style.transform = `translate3d(${currentX + dx}px, ${currentY + dy}px, 0)`;
+            }
+
+            function up() { 
+                win.classList.remove('dragging');
+                document.removeEventListener('mousemove', move); 
+                document.removeEventListener('mouseup', up); 
+            }
+
+            document.addEventListener('mousemove', move);
+            document.addEventListener('mouseup', up);
+        }
+
+        function closeWin(id) {
+            document.getElementById(id).remove(); 
+            openApps = openApps.filter(a => a.id !== id); 
+            updateTaskbar();
+        }
+
+        function updateTaskbar() {
+            const container = document.getElementById('task-items');
+            container.innerHTML = '';
+            openApps.forEach(app => {
+                const item = document.createElement('div');
+                item.className = 'bg-white/50 border px-3 h-8 flex items-center rounded text-[11px] font-bold cursor-pointer hover:bg-white';
+                item.innerText = app.title;
+                item.onclick = () => { document.getElementById(app.id).style.zIndex = ++zIdx; updateTaskbar(); };
+                container.appendChild(item);
+            });
+        }
+
+        function handleTerminalCommand(winId, cmd) {
+            const output = document.querySelector(`#${winId} .terminal-output`);
+            const cleanCmd = cmd.trim().toLowerCase();
+            let response = '';
+
+            if (cleanCmd === 'help') {
+                response = 'Available commands: help, date, clear, echo [text], whoami, color [hex]';
+            } else if (cleanCmd === 'date') {
+                response = new Date().toString();
+            } else if (cleanCmd === 'clear') {
+                output.innerHTML = '';
+                return;
+            } else if (cleanCmd.startsWith('echo ')) {
+                response = cmd.substring(5);
+            } else if (cleanCmd === 'whoami') {
+                response = 'administrator';
+            } else if (cleanCmd.startsWith('color ')) {
+                const color = cmd.substring(6);
+                output.parentElement.style.color = color;
+                response = 'Color updated.';
+            } else if (cleanCmd === '') {
+                response = '';
+            } else {
+                response = `Command not found: ${cleanCmd}`;
+            }
+
+            const line = document.createElement('div');
+            line.innerHTML = `<span class="text-white">admin@tech-os:~$</span> ${cmd}<br>${response}`;
+            output.appendChild(line);
+            output.parentElement.scrollTop = output.parentElement.scrollHeight;
+        }
+
+        function dreamSearch(winId) {
+            const query = document.querySelector(`#${winId} .browser-input`).value;
+            const container = document.querySelector(`#content-${winId}`);
+            container.innerHTML = `
+                <div class="h-full flex flex-col bg-white">
+                    <div class="p-4 border-bottom flex items-center gap-4 bg-gray-50">
+                        <div class="text-xl font-black text-blue-600 cursor-pointer" onclick="openApp('dream-browser')">DREAM</div>
+                        <input type="text" value="${query}" class="flex-1 p-2 border rounded shadow-sm outline-none">
+                    </div>
+                    <div class="p-8 flex-1 overflow-auto">
+                        <p class="text-sm text-gray-500 mb-4">About 1,240,000 results for "${query}"</p>
+                        <div class="mb-6">
+                            <h3 class="text-blue-700 text-lg hover:underline cursor-pointer">Why Tech OS X is the future of computing</h3>
+                            <p class="text-green-800 text-xs">https://tech-news.com/future-os</p>
+                            <p class="text-sm text-gray-600">Explore the revolutionary features of Tech OS X, from its fluid window management to its built-in terminal...</p>
+                        </div>
+                        <div class="mb-6">
+                            <h3 class="text-blue-700 text-lg hover:underline cursor-pointer">Best way to save files to GitHub</h3>
+                            <p class="text-green-800 text-xs">https://github-guide.org/saving-html</p>
+                            <p class="text-sm text-gray-600">Step-by-step guide on how to upload your single-file web applications to GitHub Pages for free hosting...</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function changeTheme(color1, color2) {
+            document.getElementById('desktop').style.background = `linear-gradient(135deg, ${color1} 0%, ${color2} 100%)`;
+        }
+
+        function getAppHTML(type, winId) {
+            if(type === 'control-panel') return `
+                <div class="p-8 h-full bg-slate-50">
+                    <h2 class="text-2xl font-bold mb-6 text-slate-800">Control Panel</h2>
+                    <div class="cp-grid">
+                        <div class="cp-card" onclick="changeTheme('#1e293b', '#0f172a')">
+                            <div class="w-8 h-8 rounded bg-slate-800 mb-2"></div>
+                            <span>Midnight</span>
+                        </div>
+                        <div class="cp-card" onclick="changeTheme('#4338ca', '#1e1b4b')">
+                            <div class="w-8 h-8 rounded bg-indigo-700 mb-2"></div>
+                            <span>Indigo Night</span>
+                        </div>
+                        <div class="cp-card" onclick="changeTheme('#047857', '#064e3b')">
+                            <div class="w-8 h-8 rounded bg-emerald-700 mb-2"></div>
+                            <span>Forest</span>
+                        </div>
+                        <div class="cp-card" onclick="changeTheme('#b91c1c', '#7f1d1d')">
+                            <div class="w-8 h-8 rounded bg-red-700 mb-2"></div>
+                            <span>Crimson</span>
+                        </div>
+                        <div class="cp-card" onclick="alert('Network: Connected via Virtual Bridge')">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><circle cx="12" cy="20" r="2"/></svg>
+                            <span>Network</span>
+                        </div>
+                        <div class="cp-card" onclick="openApp('welcome')">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+                            <span>About</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+            if(type === 'dream-browser') return `
+                <div class="h-full flex items-center justify-center bg-white">
+                    <div class="text-center">
+                        <h1 class="text-6xl font-black mb-4 tracking-tighter text-blue-600">DREAM</h1>
+                        <div class="relative">
+                            <input type="text" placeholder="Search the web..." class="browser-input w-96 p-4 pl-6 border-2 rounded-full outline-none focus:border-blue-500 shadow-lg" onkeydown="if(event.key==='Enter') dreamSearch('${winId}')">
+                            <button onclick="dreamSearch('${winId}')" class="absolute right-4 top-4 text-blue-500 font-bold">GO</button>
+                        </div>
+                        <div class="mt-4 text-xs text-gray-400">Powered by Tech-Search Engine</div>
+                    </div>
+                </div>`;
+            if(type === 'terminal') return `
+                <div class="terminal-body">
+                    <div class="terminal-output">Welcome to Tech OS X Terminal v1.0.0<br>Type 'help' for commands.</div>
+                    <div class="flex">
+                        <span class="mr-2 text-white">admin@tech-os:~$</span>
+                        <input type="text" class="terminal-input">
+                    </div>
+                </div>`;
+            if(type === 'welcome') return `
+                <div class="p-12 h-full flex flex-col items-center text-center bg-gradient-to-b from-white to-gray-50">
+                    <svg class="w-24 h-24 mb-6" viewBox="0 0 24 24" fill="#10b981"><path d="M12 2L1 12h3v9h6v-6h4v6h6v-9h3L12 2z"/></svg>
+                    <h1 class="text-4xl font-bold text-gray-800 mb-2">Welcome to Tech OS X</h1>
+                    <p class="text-gray-500 max-w-md mb-8">The most advanced web-based operating system simulator built for speed, elegance, and simplicity.</p>
+                    <div class="grid grid-cols-2 gap-4 w-full max-w-sm">
+                        <div class="bg-white p-4 rounded-xl border shadow-sm">
+                            <div class="text-xs font-bold text-gray-400 uppercase">Version</div>
+                            <div class="text-lg font-semibold text-gray-700">1.0.0 Ultimate</div>
+                        </div>
+                        <div class="bg-white p-4 rounded-xl border shadow-sm">
+                            <div class="text-xs font-bold text-gray-400 uppercase">Memory</div>
+                            <div class="text-lg font-semibold text-gray-700">16GB Virtual</div>
+                        </div>
+                    </div>
+                    <button onclick="closeWin('${winId}')" class="mt-8 bg-blue-600 text-white px-8 py-3 rounded-full font-bold hover:bg-blue-700 transition">Get Started</button>
+                </div>`;
+            return `<div class="p-10">Standard Application Window Content</div>`;
+        }
+    </script>
+</body>
+</html>
